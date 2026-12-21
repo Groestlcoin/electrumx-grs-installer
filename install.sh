@@ -228,6 +228,10 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 		install_pip
 	fi
 
+	_progress_total=$(( $_progress_total + 1 ))
+	_status "Updating pip, setuptools and wheel"
+	pip_install --upgrade pip setuptools wheel || _error "Unable to update pip, setuptools and wheel" 1
+
 	if [ $USE_ROCKSDB == 1 ]; then
 		_progress_total=$(( $_progress_total + 3 ))
 		_status "Installing RocksDB"

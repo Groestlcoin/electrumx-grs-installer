@@ -67,6 +67,20 @@ function install_pip {
 	fi
 }
 
+function update_pip_tools {
+	if ! $python -m pip > /dev/null 2>&1; then
+		_progress_total=$(( $_progress_total + 1 ))
+		_status "Installing pip"
+		install_pip
+	fi
+
+	_progress_total=$(( $_progress_total + 1 ))
+	_status "Updating pip, setuptools and wheel"
+	# --ignore-installed is needed because Debian/Ubuntu's pip, setuptools and
+	# wheel have no RECORD file and therefore cannot be uninstalled by pip.
+	pip_install --ignore-installed --upgrade pip setuptools wheel || _error "Unable to update pip, setuptools and wheel" 1
+}
+
 function install_rocksdb_bindings {
 	pip_install "Cython>=0.20"
 	pip_install "rocksdb-ng" || _error "Could not install rocksdb-ng" 1

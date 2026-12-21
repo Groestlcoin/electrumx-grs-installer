@@ -183,6 +183,37 @@ if [ $UPDATE_ONLY == 1 ] && [ $UPDATE_PYTHON == 0 ] && ! python_ok_for_electrumx
 	_error "ElectrumX 1.20.1 requires Python >= 3.10. Use --update-python to install Python $DEFAULT_PYTHON_VERSION." 4
 fi
 
+function install_database {
+	if [ $USE_ROCKSDB == 1 ]; then
+		_progress_total=$(( $_progress_total + 3 ))
+		_status "Installing RocksDB"
+		if [ ! -z $has_rocksdb_binary ]; then
+			binary_install_rocksdb
+		else
+			install_rocksdb
+		fi
+		_status "Installing rocksdb-ng"
+		install_rocksdb_bindings
+		_status "Checking rocksdb installation"
+		if ! check_rocksdb; then
+			if [ ! -z $has_rocksdb_binary ]; then
+				_status "System RocksDB libraries don't work - compiling instead"
+				binary_uninstall_rocksdb
+				install_rocksdb
+				pip_install --force-reinstall --no-cache-dir "rocksdb-ng"
+				if ! check_rocksdb; then
+					_error "rocksdb-ng installation still doesn't work" 7
+				fi
+			else
+				_error "rocksdb-ng installation doesn't work" 6
+			fi
+		fi
+	else
+		_status "Installing leveldb"
+		install_leveldb
+	fi
+}
+
 if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	if which electrumx_server > /dev/null 2>&1 && [ $UPDATE_PYTHON == 0 ]; then
 		_error "electrumx-grs is already installed. Use $0 --update to... update." 9
@@ -222,46 +253,8 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	_status "Installing git"
 	install_git
 
-	if ! $python -m pip > /dev/null 2>&1; then
-		_progress_total=$(( $_progress_total + 1 ))
-		_status "Installing pip"
-		install_pip
-	fi
-
-	_progress_total=$(( $_progress_total + 1 ))
-	_status "Updating pip, setuptools and wheel"
-	# --ignore-installed is needed because Debian/Ubuntu's pip, setuptools and
-	# wheel have no RECORD file and therefore cannot be uninstalled by pip.
-	pip_install --ignore-installed --upgrade pip setuptools wheel || _error "Unable to update pip, setuptools and wheel" 1
-
-	if [ $USE_ROCKSDB == 1 ]; then
-		_progress_total=$(( $_progress_total + 3 ))
-		_status "Installing RocksDB"
-		if [ ! -z $has_rocksdb_binary ]; then
-			binary_install_rocksdb
-		else
-			install_rocksdb
-		fi
-		_status "Installing rocksdb-ng"
-		install_rocksdb_bindings
-		_status "Checking rocksdb installation"
-		if ! check_rocksdb; then
-			if [ ! -z $has_rocksdb_binary ]; then
-				_status "System RocksDB libraries don't work - compiling instead"
-				binary_uninstall_rocksdb
-				install_rocksdb
-				pip_install --force-reinstall --no-cache-dir "rocksdb-ng"
-				if ! check_rocksdb; then
-					_error "rocksdb-ng installation still doesn't work" 7
-				fi
-			else
-				_error "rocksdb-ng installation doesn't work" 6
-			fi
-		fi
-	else
-		_status "Installing leveldb"
-		install_leveldb
-	fi
+	update_pip_tools
+	install_database
 
 	_status "Installing electrumx-grs"
 	install_electrumx
@@ -286,6 +279,10 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	_info "electrumx-grs has been installed successfully. Edit /etc/electrumx-grs.conf to configure it."
 else
 	_info "Updating electrumx-grs"
+	_status "Installing installer dependencies"
+	install_script_dependencies
+	update_pip_tools
+	install_database
 	for _pkg in electrumx-grs electrumx e-x; do
 		i=0
 		while $python -m pip show "$_pkg" > /dev/null 2>&1; do
@@ -307,6 +304,9 @@ else
 			systemctl daemon-reload || true
 		fi
 	fi
+	_status "Installing electrumx-grs"
 	install_electrumx
+	_status "Installing groestlcoin_hash"
+	install_groestlcoin_hash
 	_info "Installed $($python -m pip freeze | grep -iE '^(e-x|electrumx)' | head -n 1)"
 fi

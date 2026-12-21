@@ -45,6 +45,10 @@ function install_init {
 }
 
 function generate_cert {
+	if [ -e /etc/electrumx-grs/server.crt ] || [ -e /etc/electrumx-grs/server.key ]; then
+		_info "Keeping existing TLS certificates in /etc/electrumx-grs"
+		return 0
+	fi
 	if ! which openssl > /dev/null 2>&1; then
 		_info "OpenSSL not found. Skipping certificates.."
 		return

@@ -101,6 +101,10 @@ function add_user {
 }
 
 function create_config {
+	if [ -f /etc/electrumx-grs.conf ]; then
+		_info "Keeping existing /etc/electrumx-grs.conf"
+		return 0
+	fi
 	local db_engine="leveldb"
 	if [ $USE_ROCKSDB == 1 ]; then
 		db_engine="rocksdb"
@@ -125,6 +129,10 @@ EOF
 }
 
 function generate_cert {
+	if [ -e /etc/electrumx-grs/server.crt ] || [ -e /etc/electrumx-grs/server.key ]; then
+		_info "Keeping existing TLS certificates in /etc/electrumx-grs"
+		return 0
+	fi
 	if ! which openssl > /dev/null 2>&1; then
 		_info "OpenSSL not found. Skipping certificates.."
 		return

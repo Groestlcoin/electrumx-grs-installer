@@ -7,7 +7,6 @@ NC='\033[0m' # No Color
 
 DB_DIR="/db"
 UPDATE_ONLY=0
-UPDATE_PYTHON=0
 VERBOSE=0
 USE_ROCKSDB=1
 ELECTRUMX_GIT_URL="https://github.com/spesmilo/electrumx"
@@ -39,14 +38,13 @@ Usage: install.sh [OPTIONS]
 
 Install electrumx-grs.
 
- -h --help                         Show this help
- -v --verbose                      Enable verbose logging
- -d --dbdir dir                    Set database directory (default: /db/)
- --update                          Update previously installed version
- --update-python                   Install Python 3.14 and use with electrumx-grs (doesn't remove system installation of Python 3)
- --leveldb                         Use LevelDB instead of RocksDB
- --electrumx-grs-git-url url        Install ElectrumX-grs from this URL instead
- --electrumx-grs-git-branch branch  Install specific branch of ElectrumX-grs repository (default: v1.x)
+ -h --help							Show this help
+ -v --verbose                      	Enable verbose logging
+ -d --dbdir dir                    	Set database directory (default: /db/)
+ --update                          	Update installed packages (keeps Python, config and certificates)
+ --leveldb                         	Use LevelDB instead of RocksDB
+ --electrumx-git-url url           	Install ElectrumX from this URL instead
+ --electrumx-git-branch branch     	Install specific branch of ElectrumX repository (default: v1.x)
 HELP
 		exit 0
 		;;
@@ -60,17 +58,14 @@ HELP
 	    --update)
 	    UPDATE_ONLY=1
 	    ;;
-		--update-python)
-	    UPDATE_PYTHON=1
-	    ;;
 	    --leveldb)
 	    USE_ROCKSDB=0
 	    ;;
-		--electrumx-grs-git-url)
+		--electrumx-git-url)
 		ELECTRUMX_GIT_URL="$2"
 		shift
 		;;
-		--electrumx-grs-git-branch)
+		--electrumx-git-branch)
 		ELECTRUMX_GIT_BRANCH="$2"
 		shift
 		;;
@@ -179,8 +174,8 @@ function python_ok_for_electrumx {
 	[ -n "$python_version" ] && [ $(ver "$python_version") -ge $(ver "3.10") ]
 }
 
-if [ $UPDATE_ONLY == 1 ] && [ $UPDATE_PYTHON == 0 ] && ! python_ok_for_electrumx; then
-	_error "ElectrumX 1.20.1 requires Python >= 3.10. Use --update-python to install Python $DEFAULT_PYTHON_VERSION." 4
+if [ $UPDATE_ONLY == 1 ] && ! python_ok_for_electrumx; then
+	_error "ElectrumX 1.20.1 requires Python 3.10-3.14. Install a supported Python and run --update again." 4
 fi
 
 function install_database {
@@ -214,8 +209,35 @@ function install_database {
 	fi
 }
 
-if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
-	if which electrumx_server > /dev/null 2>&1 && [ $UPDATE_PYTHON == 0 ]; then
+function remove_old_electrumx_packages {
+	for _pkg in electrumx-grs electrumx e-x; do
+		i=0
+		while $python -m pip show "$_pkg" > /dev/null 2>&1; do
+			pip_uninstall -y "$_pkg" || true
+			i=$((i + 1))
+			if [ "$i" -gt 5 ]; then
+				break
+			fi
+		done
+	done
+}
+
+function update_systemd_service {
+	if [ -f /etc/systemd/system/electrumx-grs.service ]; then
+		if grep -q '/usr/local/bin/electrumx_server.py' /etc/systemd/system/electrumx-grs.service; then
+			_info "Updating pre-1.5 systemd configuration to new binary names"
+			sed -i -- 's/_server.py/_server/g' /etc/systemd/system/electrumx-grs.service
+		fi
+		sed -i 's/^User=electrumx$/User=electrumx-grs/' /etc/systemd/system/electrumx-grs.service
+		sed -i 's#^EnvironmentFile=/etc/electrumx.conf#EnvironmentFile=/etc/electrumx-grs.conf#' /etc/systemd/system/electrumx-grs.service
+		if command -v systemctl > /dev/null 2>&1; then
+			systemctl daemon-reload || true
+		fi
+	fi
+}
+
+if [ $UPDATE_ONLY == 0 ]; then
+	if which electrumx_server > /dev/null 2>&1; then
 		_error "electrumx-grs is already installed. Use $0 --update to... update." 9
 	fi
 	_status "Installing installer dependencies"
@@ -225,17 +247,7 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	_status "Creating database directory in $DB_DIR"
 	create_db_dir $DB_DIR
 
-	if [ $UPDATE_PYTHON == 1 ]; then
-		_status "Installing Python $DEFAULT_PYTHON_VERSION"
-		python="python$DEFAULT_PYTHON_VERSION"
-		python_version="$DEFAULT_PYTHON_VERSION"
-		install_python "$DEFAULT_PYTHON_VERSION"
-		if [[ $($python -V 2>&1) == *"Python $DEFAULT_PYTHON_VERSION"* ]]; then
-			_info "Python $DEFAULT_PYTHON_VERSION successfully installed"
-		else
-			_error "Unable to install Python $DEFAULT_PYTHON_VERSION" 4
-		fi
-	elif python_ok_for_electrumx; then
+	if python_ok_for_electrumx; then
 		_info "Python $python_version is already installed."
 	else
 		_status "Installing Python $DEFAULT_PYTHON_VERSION"
@@ -262,15 +274,11 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
   _status "Installing groestlcoin_hash"
   install_groestlcoin_hash
 
-	if [ $UPDATE_PYTHON == 0 ]; then
+	_status "Installing init scripts"
+	install_init
 
-		_status "Installing init scripts"
-		install_init
-
-		_status "Generating TLS certificates"
-		generate_cert
-
-	fi
+	_status "Generating TLS certificates"
+	generate_cert
 
   if declare -f package_cleanup > /dev/null; then
 		_status "Cleaning up"
@@ -283,27 +291,10 @@ else
 	install_script_dependencies
 	update_pip_tools
 	install_database
-	for _pkg in electrumx-grs electrumx e-x; do
-		i=0
-		while $python -m pip show "$_pkg" > /dev/null 2>&1; do
-			pip_uninstall -y "$_pkg" || true
-			i=$((i + 1))
-			if [ "$i" -gt 5 ]; then
-				break
-			fi
-		done
-	done
-	if [ -f /etc/systemd/system/electrumx-grs.service ]; then
-		if grep -q '/usr/local/bin/electrumx_server.py' /etc/systemd/system/electrumx-grs.service; then
-			_info "Updating pre-1.5 systemd configuration to new binary names"
-			sed -i -- 's/_server.py/_server/g' /etc/systemd/system/electrumx-grs.service
-		fi
-		sed -i 's/^User=electrumx$/User=electrumx-grs/' /etc/systemd/system/electrumx-grs.service
-		sed -i 's#^EnvironmentFile=/etc/electrumx.conf#EnvironmentFile=/etc/electrumx-grs.conf#' /etc/systemd/system/electrumx-grs.service
-		if command -v systemctl > /dev/null 2>&1; then
-			systemctl daemon-reload || true
-		fi
-	fi
+	remove_old_electrumx_packages
+	create_config
+	generate_cert
+	update_systemd_service
 	_status "Installing electrumx-grs"
 	install_electrumx
 	_status "Installing groestlcoin_hash"

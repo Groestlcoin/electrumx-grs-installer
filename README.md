@@ -13,12 +13,11 @@ This installs electrumx using the default options:
 
 You can also set some options if you want more control:
 
-| Option          | Description                                      |
-|-----------------|--------------------------------------------------|
-| -d --dbdir      | Set database directory (default: /db/)           |
-| --update        | Update previously installed version              |
-| --leveldb       | Use LevelDB instead of RocksDB                   |
-| --update-python | Install Python 3.14 and use it for electrumx-grs |
+| Option     | Description                                            |
+|------------|--------------------------------------------------------|
+| -d --dbdir | Set database directory (default: /db/)                 |
+| --update   | Update installed packages (keeps Python, config/certs) |
+| --leveldb  | Use LevelDB instead of RocksDB                         |
 
 For example:
 
@@ -43,8 +42,6 @@ The following operating systems are officially supported:
 | Fedora 40+           | Supported              |
 | CentOS Stream 9/10   | Supported              |
 | Alpine Linux (edge)  | Supported (containers) |
-
-Ubuntu 18.04 and Ubuntu 20.04 are no longer supported.
 
 If you prefer a different operating system that's not listed here, see
 [`distributions/README.md`](https://github.com/Groestlcoin/electrumx-grs-installer/blob/master/distributions/README.md) to find out how to add it.

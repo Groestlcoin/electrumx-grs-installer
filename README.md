@@ -13,31 +13,39 @@ This installs electrumx using the default options:
 
 You can also set some options if you want more control:
 
-| -d --dbdir | Set database directory (default: /db/) |
-|------------|----------------------------------------|
-| --update   | Update previously installed version    |
-| --leveldb  | Use LevelDB instead of RocksDB         |
+| Option          | Description                                      |
+|-----------------|--------------------------------------------------|
+| -d --dbdir      | Set database directory (default: /db/)           |
+| --update        | Update previously installed version              |
+| --leveldb       | Use LevelDB instead of RocksDB                   |
+| --update-python | Install Python 3.14 and use it for electrumx-grs |
 
 For example:
 
     wget https://raw.githubusercontent.com/Groestlcoin/electrumx-grs-installer/master/bootstrap.sh -O - | bash -s - -d /media/ssd/electrum-db
 
-     
+The installer installs ElectrumX from the [`spesmilo/electrumx` `v1.x` branch](https://github.com/spesmilo/electrumx/tree/v1.x), which currently provides ElectrumX 1.20.1. It does not install the 2.x releases from the `master` branch.
+
+## Python support
+
+ElectrumX 1.20.1 requires Python 3.10 or newer. The installer supports Python 3.10 through 3.14, prefers the newest installed version, and installs Python 3.14 if no supported Python is available.
+
 ## Operating System Compatibility
 
-The following operating systems are officially supported and automatically being tested against:
+The following operating systems are officially supported:
 
-| OS | Status |
-|----------|---:|
-| Ubuntu 20.04   | [![ubuntu](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22ubuntu:20.04%22&label=ubuntu:20.04)](https://travis-ci.org/bauerj/electrumx-installer/) |
-| Ubuntu 18.04   | [![ubuntu](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22ubuntu:18.04%22&label=ubuntu:18.04)](https://travis-ci.org/bauerj/electrumx-installer/) |
-| Fedora 29      | [![centos](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22fedora:28%22&label=fedora:28)](https://travis-ci.org/bauerj/electrumx-installer/) |
-| Ubuntu 16.04   | [![ubuntu](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22ubuntu:16.04%22&label=ubuntu:16.04)](https://travis-ci.org/bauerj/electrumx-installer/) |
-| CentOS 7       | [![centos](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22centos:7%22&label=centos:7)](https://travis-ci.org/bauerj/electrumx-installer/) |
-| Debian Stretch | [![debian](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22debian:9%22&label=debian:9)](https://travis-ci.org/bauerj/electrumx-installer/) |
-| Debian Buster  | [![debian](https://badges.herokuapp.com/travis/bauerj/electrumx-installer?env=IMAGE=%22debian:10%22&label=debian:10)](https://travis-ci.org/bauerj/electrumx-installer/) |
+| OS                   | Notes                  |
+|----------------------|------------------------|
+| Ubuntu 24.04 LTS     | Supported              |
+| Ubuntu 26.04 LTS     | Supported              |
+| Debian 12 (Bookworm) | Supported              |
+| Debian 13 (Trixie)   | Supported              |
+| Fedora 40+           | Supported              |
+| CentOS Stream 9/10   | Supported              |
+| Alpine Linux (edge)  | Supported (containers) |
 
+Ubuntu 18.04 and Ubuntu 20.04 are no longer supported.
 
 If you prefer a different operating system that's not listed here, see
-[`distributions/README.md`](https://github.com/bauerj/electrumx-installer/blob/master/distributions/README.md) to find out how to add it.
-Or open an [issue](https://github.com/bauerj/electrumx-installer/issues/new) if you'd rather not do that yourself.
+[`distributions/README.md`](https://github.com/Groestlcoin/electrumx-grs-installer/blob/master/distributions/README.md) to find out how to add it.
+Or open an [issue](https://github.com/Groestlcoin/electrumx-grs-installer/issues/new) if you'd rather not do that yourself.

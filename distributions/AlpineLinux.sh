@@ -18,8 +18,8 @@ function add_user {
 	id -u electrumx-grs || _error "Could not add user account" 1
 }
 
-function install_python37 {
-	_error "Please install Python 3.7 manually"
+function install_python {
+	_error "Please install Python ${1:-3.14} manually"
 }
 
 function install_git {
@@ -32,7 +32,7 @@ function install_compiler {
 
 function install_rocksdb {
 	$APK add rocksdb
-	$APK add --virtual electrumX-grs-db rocksdb-dev
+	$APK add --virtual electrumX-grs-db rocksdb-dev pkgconf build-base
 }
 
 function install_leveldb {
@@ -41,7 +41,7 @@ function install_leveldb {
 
 function install_init {
 	# init is not required. Alpine is used for containers running the program directly
-	:
+	create_config
 }
 
 function generate_cert {
@@ -62,7 +62,7 @@ distinguished_name	= req_distinguished_name
 countryName_default		= AU
 stateOrProvinceName_default	= Some-State
 0.organizationName_default	= Internet Widgits Pty Ltd" > openssl.cnf
-	openssl genrsa -des3 -passout pass:xxxx -out server.pass.key 2048
+	openssl genrsa -aes256 -passout pass:xxxx -out server.pass.key 2048
 	openssl rsa -passin pass:xxxx -in server.pass.key -out server.key
 	rm server.pass.key
 	openssl req -new -key server.key -batch -out server.csr
@@ -71,10 +71,6 @@ stateOrProvinceName_default	= Some-State
 	chown electrumx-grs:electrumx-grs /etc/electrumx-grs -R
 	chmod 600 /etc/electrumx-grs/server*
 	cd $_DIR
-	echo -e "\nSSL_CERTFILE=/etc/electrumx-grs/server.crt" >> /etc/electrumx-grs.conf
-	echo "SSL_KEYFILE=/etc/electrumx-grs/server.key" >> /etc/electrumx-grs.conf
-	echo "SERVICES=tcp://:50001,ssl://:50002,wss://:50004,rpc://" >> /etc/electrumx-grs.conf
-	echo "REPORT_SERVICES=tcp://electrumx.groestlcoin.org:50001,ssl://electrumx.groestlcoin.org:50002" >> /etc/electrumx-grs.conf
 }
 
 function package_cleanup {

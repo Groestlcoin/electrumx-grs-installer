@@ -11,7 +11,10 @@ UPDATE_PYTHON=0
 VERBOSE=0
 USE_ROCKSDB=1
 ELECTRUMX_GIT_URL="https://github.com/spesmilo/electrumx"
-ELECTRUMX_GIT_BRANCH=""
+# v1.x is currently ElectrumX 1.20.1. Do not use master, which is 2.x.
+ELECTRUMX_GIT_BRANCH="v1.x"
+DEFAULT_PYTHON_VERSION="3.14"
+SUPPORTED_PYTHON_VERSIONS="3.14 3.13 3.12 3.11 3.10"
 
 installer=$(realpath $0)
 
@@ -40,10 +43,10 @@ Install electrumx-grs.
  -v --verbose                      Enable verbose logging
  -d --dbdir dir                    Set database directory (default: /db/)
  --update                          Update previously installed version
- --update-python                   Install Python 3.7 and use with electrumx-grs (doesn't remove system installation of Python 3)
+ --update-python                   Install Python 3.14 and use with electrumx-grs (doesn't remove system installation of Python 3)
  --leveldb                         Use LevelDB instead of RocksDB
---electrumx-grs-git-url url        Install ElectrumX-grs from this URL instead
---electrumx-grs-git-branch branch  Install specific branch of ElectrumX-grs repository
+ --electrumx-grs-git-url url        Install ElectrumX-grs from this URL instead
+ --electrumx-grs-git-branch branch  Install specific branch of ElectrumX-grs repository (default: v1.x)
 HELP
 		exit 0
 		;;
@@ -148,12 +151,37 @@ else
 fi
 
 python=""
+python_version=""
 
-for _python in python3 python3.7; do
-	if which $_python; then
-	python=$_python
+# Prefer the newest available Python that ElectrumX 1.20.1 supports (3.10 - 3.14).
+for _version in $SUPPORTED_PYTHON_VERSIONS; do
+	_python="python$_version"
+	if command -v "$_python" > /dev/null 2>&1; then
+		python="$_python"
+		python_version="$_version"
+		break
 	fi
 done
+
+# Fall back to python3 if it is in the supported range.
+if [ -z "$python" ] && command -v python3 > /dev/null 2>&1; then
+	_python3_version=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)
+	case " $SUPPORTED_PYTHON_VERSIONS " in
+		*" $_python3_version "*)
+			python="python3"
+			python_version="$_python3_version"
+			;;
+	esac
+fi
+
+function python_ok_for_electrumx {
+	# ElectrumX 1.20.1 requires Python >= 3.10.
+	[ -n "$python_version" ] && [ $(ver "$python_version") -ge $(ver "3.10") ]
+}
+
+if [ $UPDATE_ONLY == 1 ] && [ $UPDATE_PYTHON == 0 ] && ! python_ok_for_electrumx; then
+	_error "ElectrumX 1.20.1 requires Python >= 3.10. Use --update-python to install Python $DEFAULT_PYTHON_VERSION." 4
+fi
 
 if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	if which electrumx_server > /dev/null 2>&1 && [ $UPDATE_PYTHON == 0 ]; then
@@ -166,18 +194,27 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	_status "Creating database directory in $DB_DIR"
 	create_db_dir $DB_DIR
 
-	if [[ $($python -V 2>&1) == *"Python 3.6"* ]] > /dev/null 2>&1 && [ $UPDATE_PYTHON == 0 ]; then
-		_info "Python 3.6 is already installed."
-	elif [[ $($python -V 2>&1) == *"Python 3.7"* ]] > /dev/null 2>&1; then
-		_info "Python 3.7 is already installed."
-	else
-		_status "Installing Python 3.7"
-		python=python3.7
-		install_python37
-		if [[ $($python -V 2>&1) == *"Python 3.7"* ]] > /dev/null 2>&1; then
-			_info "Python 3.7 successfully installed"
+	if [ $UPDATE_PYTHON == 1 ]; then
+		_status "Installing Python $DEFAULT_PYTHON_VERSION"
+		python="python$DEFAULT_PYTHON_VERSION"
+		python_version="$DEFAULT_PYTHON_VERSION"
+		install_python "$DEFAULT_PYTHON_VERSION"
+		if [[ $($python -V 2>&1) == *"Python $DEFAULT_PYTHON_VERSION"* ]]; then
+			_info "Python $DEFAULT_PYTHON_VERSION successfully installed"
 		else
-			_error "Unable to install Python 3.7" 4
+			_error "Unable to install Python $DEFAULT_PYTHON_VERSION" 4
+		fi
+	elif python_ok_for_electrumx; then
+		_info "Python $python_version is already installed."
+	else
+		_status "Installing Python $DEFAULT_PYTHON_VERSION"
+		python="python$DEFAULT_PYTHON_VERSION"
+		python_version="$DEFAULT_PYTHON_VERSION"
+		install_python "$DEFAULT_PYTHON_VERSION"
+		if [[ $($python -V 2>&1) == *"Python $DEFAULT_PYTHON_VERSION"* ]]; then
+			_info "Python $DEFAULT_PYTHON_VERSION successfully installed"
+		else
+			_error "Unable to install Python $DEFAULT_PYTHON_VERSION" 4
 		fi
 	fi
 
@@ -192,32 +229,28 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	fi
 
 	if [ $USE_ROCKSDB == 1 ]; then
-	    _progress_total=$(( $_progress_total + 3 ))
-        _status "Installing RocksDB"
-        if [ ! -z $has_rocksdb_binary ]; then
-            binary_install_rocksdb
-        else
-            install_rocksdb
-        fi
-            if [ -z $newer_rocksdb ]; then
-			    _status "Installing pyrocksdb"
-			install_pyrocksdb
+		_progress_total=$(( $_progress_total + 3 ))
+		_status "Installing RocksDB"
+		if [ ! -z $has_rocksdb_binary ]; then
+			binary_install_rocksdb
 		else
-			 _status "Installing python_rocksdb"
-			install_python_rocksdb
+			install_rocksdb
 		fi
-		_status "Checking pyrocksdb installation"
-		if [ ! check_pyrocksdb ]; then
-            if [ ! -z $has_rocksdb_binary ]; then
-                _status "binary rocksdb doesn't work - compiling instead"
-                binary_uninstall_rocksdb
-                install_rocksdb
-                if [ ! check_pyrocksdb ]; then
-                    _error "pyrocksdb installation still doesn't work" 7
-                fi
-            else
-                _error "pyrocksdb installation doesn't work" 6
-            fi
+		_status "Installing rocksdb-ng"
+		install_rocksdb_bindings
+		_status "Checking rocksdb installation"
+		if ! check_rocksdb; then
+			if [ ! -z $has_rocksdb_binary ]; then
+				_status "System RocksDB libraries don't work - compiling instead"
+				binary_uninstall_rocksdb
+				install_rocksdb
+				pip_install --force-reinstall --no-cache-dir "rocksdb-ng"
+				if ! check_rocksdb; then
+					_error "rocksdb-ng installation still doesn't work" 7
+				fi
+			else
+				_error "rocksdb-ng installation doesn't work" 6
+			fi
 		fi
 	else
 		_status "Installing leveldb"
@@ -247,19 +280,27 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 	_info "electrumx-grs has been installed successfully. Edit /etc/electrumx-grs.conf to configure it."
 else
 	_info "Updating electrumx-grs"
-	i=0
-	while $python -m pip show electrumx-grs; do
-	    $python -m pip uninstall -y electrumx-grs || true
-	    ((i++))
-	    if "$i" -gt 5; then
-	        break
-	    fi
+	for _pkg in electrumx-grs electrumx e-x; do
+		i=0
+		while $python -m pip show "$_pkg" > /dev/null 2>&1; do
+			pip_uninstall -y "$_pkg" || true
+			i=$((i + 1))
+			if [ "$i" -gt 5 ]; then
+				break
+			fi
+		done
 	done
-	if grep '/usr/local/bin/electrumx_server.py' /etc/systemd/system/electrumx-grs.service; then
-	    _info "Updating pre-1.5 systemd configuration to new binary names"
-		sed -i -- 's/_server.py/_server/g' /etc/systemd/system/electrumx-grs.service
-		systemctl daemon-reload
+	if [ -f /etc/systemd/system/electrumx-grs.service ]; then
+		if grep -q '/usr/local/bin/electrumx_server.py' /etc/systemd/system/electrumx-grs.service; then
+			_info "Updating pre-1.5 systemd configuration to new binary names"
+			sed -i -- 's/_server.py/_server/g' /etc/systemd/system/electrumx-grs.service
+		fi
+		sed -i 's/^User=electrumx$/User=electrumx-grs/' /etc/systemd/system/electrumx-grs.service
+		sed -i 's#^EnvironmentFile=/etc/electrumx.conf#EnvironmentFile=/etc/electrumx-grs.conf#' /etc/systemd/system/electrumx-grs.service
+		if command -v systemctl > /dev/null 2>&1; then
+			systemctl daemon-reload || true
+		fi
 	fi
 	install_electrumx
-        _info "Installed $($python -m pip freeze | grep -i electrumx-grs)"
+	_info "Installed $($python -m pip freeze | grep -iE '^(e-x|electrumx)' | head -n 1)"
 fi

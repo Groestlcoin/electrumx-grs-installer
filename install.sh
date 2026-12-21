@@ -230,7 +230,9 @@ if [ $UPDATE_ONLY == 0 ] || [ $UPDATE_PYTHON == 1 ]; then
 
 	_progress_total=$(( $_progress_total + 1 ))
 	_status "Updating pip, setuptools and wheel"
-	pip_install --upgrade pip setuptools wheel || _error "Unable to update pip, setuptools and wheel" 1
+	# --ignore-installed is needed because Debian/Ubuntu's pip, setuptools and
+	# wheel have no RECORD file and therefore cannot be uninstalled by pip.
+	pip_install --ignore-installed --upgrade pip setuptools wheel || _error "Unable to update pip, setuptools and wheel" 1
 
 	if [ $USE_ROCKSDB == 1 ]; then
 		_progress_total=$(( $_progress_total + 3 ))

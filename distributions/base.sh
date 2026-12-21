@@ -75,7 +75,7 @@ function install_rocksdb_bindings {
 function install_groestlcoin_hash {
 	# groestlcoin-hash only ships old source releases for Linux. Build it with
 	# a current setuptools; the system setuptools on Ubuntu can fail on Python 3.14.
-	pip_install --upgrade "setuptools>=75" wheel || _error "Could not update build tools" 1
+	pip_install --ignore-installed --upgrade "setuptools>=75" wheel || _error "Could not update build tools" 1
 	if ! pip_install --no-build-isolation "groestlcoin-hash"; then
 		_error "Could not install groestlcoin_hash" 1
 	fi
